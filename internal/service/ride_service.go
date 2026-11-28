@@ -9,11 +9,20 @@ import (
 	"agrawalManas/Valet/internal/repository"
 	CustomUtils "agrawalManas/Valet/pkg/utils"
 	"context"
+	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+const (
+	RideAutoCompleteAfter = 15 * time.Minute
+	rideAutoCompleteBatch = 100
+)
+
+var staleRideStatuses = []string{constants.RIDE_STATUS_KEY_RETURNED}
 
 //	StartRideService runs upon the assumption that all the site/slot related validations were done while creating the booking,
 //	allowing us to start the ride cycle. The following takes place in this transaction:
@@ -396,4 +405,108 @@ func resolveRideStatusForFeedback(currentStatus string) error {
 		return CustomUtils.Invalid("This ride has already been completed cannot add a feedback")
 	}
 	return CustomUtils.Invalid("Cannot add feedback when the current status is: " + currentStatus)
+}
+
+func StartRideAutoCompleter(ctx context.Context, pool *pgxpool.Pool, interval, maxAge time.Duration) {
+	log.Printf("ride auto-completer started: every %s, completing rides idle for %s", interval, maxAge)
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			// One run must not outlive its tick.
+			runCtx, cancel := context.WithTimeout(ctx, interval)
+			n, err := safeAutoComplete(runCtx, pool, maxAge)
+			cancel()
+
+			if err != nil {
+				log.Printf("ride auto-completer: %v", err)
+			}
+			if n > 0 {
+				log.Printf("ride auto-completer: completed %d ride(s)", n)
+			}
+		}
+	}
+}
+
+func safeAutoComplete(ctx context.Context, pool *pgxpool.Pool, maxAge time.Duration) (n int, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+	return AutoCompleteStaleRides(ctx, pool, maxAge, rideAutoCompleteBatch)
+}
+
+func AutoCompleteStaleRides(ctx context.Context, pool *pgxpool.Pool, maxAge time.Duration, batchSize int) (int, error) {
+	total := 0
+
+	for {
+		ids, err := repository.ListStaleRideIDs(ctx, pool, staleRideStatuses, maxAge, batchSize)
+		if err != nil {
+			return total, err
+		}
+
+		completed := 0
+		for _, id := range ids {
+			ok, err := autoCompleteRide(ctx, pool, id, maxAge)
+			if err != nil {
+				log.Printf("ride auto-completer: ride %s: %v", id, err)
+				continue
+			}
+			if ok {
+				completed++
+			}
+		}
+		total += completed
+
+		// Stop when this was the last page, or when nothing could be completed (avoids looping on failures).
+		if len(ids) < batchSize || completed == 0 {
+			return total, nil
+		}
+	}
+}
+
+func autoCompleteRide(ctx context.Context, pool *pgxpool.Pool, rideId string, maxAge time.Duration) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	completed := false
+
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		ride, err := repository.GetRideDetailsByID(ctx, tx, rideId, database.ForUpdate)
+		if err != nil {
+			return err
+		}
+
+		from := ride.RideStatus
+		if from != constants.RIDE_STATUS_KEY_RETURNED {
+			return nil
+		}
+
+		ok, err := repository.CompleteStaleRideInTxn(ctx, tx, rideId, from, constants.RIDE_STATUS_COMPLETED, maxAge)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return nil
+		}
+
+		h := buildRideHistoryReq(rideId, &from, constants.RIDE_STATUS_COMPLETED, nil, CustomUtils.GetPtr(constants.ROLE_SYSTEM), nil)
+		if _, err := repository.AddRideHistoryInTxn(ctx, tx, h); err != nil {
+			return err
+		}
+
+		_, err = repository.UpdateBookingAndPaymentStatusInTxn(ctx, tx, ride.BookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_COMPLETED), nil)
+		if err != nil {
+			return err
+		}
+
+		completed = true
+		return nil
+	})
+	return completed, err
 }

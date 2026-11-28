@@ -242,3 +242,44 @@ func AddRideReviewInTx(ctx context.Context, db database.DBTX, rideId, reviewerId
 
 	return scanRideReview(row)
 }
+
+func ListStaleRideIDs(ctx context.Context, db database.DBTX, statuses []string, olderThan time.Duration, limit int) ([]string, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id
+		FROM rides
+		WHERE ride_status = ANY($1)
+		AND updated_at <= CURRENT_TIMESTAMP - make_interval(secs => $2)
+		ORDER BY updated_at
+		LIMIT $3`,
+		statuses, olderThan.Seconds(), limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ids := make([]string, 0, limit)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func CompleteStaleRideInTxn(ctx context.Context, db database.DBTX, rideId, fromStatus, toStatus string, olderThan time.Duration) (bool, error) {
+	tag, err := db.Exec(ctx, `
+		UPDATE rides
+		SET ride_status = $2, updated_at = now()
+		WHERE id = $1
+		  AND ride_status = $3
+		  AND updated_at <= now() - make_interval(secs => $4)`,
+		rideId, toStatus, fromStatus, olderThan.Seconds(),
+	)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}

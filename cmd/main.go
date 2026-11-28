@@ -4,9 +4,11 @@ import (
 	"agrawalManas/Valet/internal/config"
 	"agrawalManas/Valet/internal/database"
 	"agrawalManas/Valet/internal/router"
+	"agrawalManas/Valet/internal/service"
 	"agrawalManas/Valet/internal/storage"
 	"context"
 	"log"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -43,5 +45,11 @@ func main() {
 	if cfg.PORT == "" {
 		log.Fatal("Not a valid port number " + cfg.PORT)
 	}
+
+	//---------Background-Jobs
+	workerCtx, stopWorkers := context.WithCancel(context.Background())
+	defer stopWorkers()
+	go service.StartRideAutoCompleter(workerCtx, pool, time.Minute, service.RideAutoCompleteAfter)
+
 	router.Initialize(cfg, pool, r2Client)
 }

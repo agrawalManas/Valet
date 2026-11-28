@@ -8,6 +8,7 @@ const (
 	ROLE_DRIVER     = "DRIVER"
 	ROLE_SUPERVISOR = "SUPERVISOR"
 	ROLE_ADMIN      = "ADMIN"
+	ROLE_SYSTEM     = "SYSTEM"
 )
 
 // ----------Auth-Middleware
