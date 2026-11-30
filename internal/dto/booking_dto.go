@@ -1,7 +1,6 @@
 package dto
 
 import (
-	"agrawalManas/Valet/internal/constants"
 	CustomUtils "agrawalManas/Valet/pkg/utils"
 	"time"
 )
@@ -19,9 +18,6 @@ type CreateBookingRequest struct {
 	BookingMode string    `json:"booking_mode" binding:"required,oneof=B2B B2C"`
 
 	InsuranceOpted bool `json:"insurance_opted" binding:"required"`
-
-	PaymentMethod *string `json:"payment_method" binding:"omitempty,oneof=CASH UPI CARD NET_BANKING"`
-	PaymentStatus *string `json:"payment_status" binding:"omitempty,oneof=NOT_REQUIRED PENDING PAID FAILED REFUNDED"`
 }
 
 func (req *CreateBookingRequest) ValidateBookingRequest() error {
@@ -47,20 +43,6 @@ func (req *CreateBookingRequest) ValidateBookingRequest() error {
 	// validate booking date; should not be before today
 	if CustomUtils.IsDateBefore(req.BookingDate, time.Now()) {
 		return CustomUtils.Invalid("Booking date should be today or future")
-	}
-
-	// check the booking type and payment info
-	if req.BookingType == constants.BOOKING_TYPE_GMC {
-		if req.PaymentStatus != nil && req.PaymentMethod != nil {
-			return CustomUtils.Invalid("Cannot add payment details with Booking Type = GMC")
-		}
-	} else {
-		if req.PaymentMethod == nil {
-			return CustomUtils.Invalid("Payment Method is required")
-		}
-		if CustomUtils.Deref(req.PaymentStatus) != constants.PAYMENT_STATUS_PAID {
-			return CustomUtils.Invalid("Payment Status not valid for pre-booking")
-		}
 	}
 
 	return nil

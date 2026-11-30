@@ -102,14 +102,15 @@ func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, re
 
 		//------------------Step 6
 		bookingReq := buildBooking(createdBy, site.ValetFee, totalTaxes, insuranceAmount, req)
-		var paymentStatus string
+		var bookingStatus string
 
-		if req.PaymentStatus == nil {
-			paymentStatus = "PENDING"
+		if req.BookingType == constants.BOOKING_TYPE_PREPAID {
+			bookingStatus = constants.BOOKING_STATUS_DRAFT
 		} else {
-			paymentStatus = CustomUtils.Deref(req.PaymentStatus)
+			bookingStatus = constants.BOOKING_STATUS_SCHEDULED
 		}
-		booking, err = repository.CreateBookingInTxn(ctx, tx, user.Id, createdBy, paymentStatus, bookingReq)
+
+		booking, err = repository.CreateBookingInTxn(ctx, tx, user.Id, createdBy, bookingStatus, bookingReq)
 		return err
 	})
 	if err != nil {
@@ -130,8 +131,6 @@ func buildBooking(createdBy string, valetAmount, totalTax, insuranceAmount float
 		BookingDate:     req.BookingDate,
 		BookingType:     req.BookingType,
 		BookingMode:     req.BookingMode,
-		PaymentMethod:   req.PaymentMethod,
-		PaymentStatus:   req.PaymentStatus,
 		ValetAmount:     valetAmount,
 		TotalTax:        totalTax,
 		InsuranceOpted:  req.InsuranceOpted,

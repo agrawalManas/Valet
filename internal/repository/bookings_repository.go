@@ -58,7 +58,7 @@ func GetActiveScheduledBookingsForVRN(ctx context.Context, db database.DBTX, sit
 	return &bookingCount, err
 }
 
-func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy, paymentStatus string, bookingReq *models.Booking) (*models.Booking, error) {
+func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy, bookingStatus string, bookingReq *models.Booking) (*models.Booking, error) {
 
 	query := `
 		INSERT INTO bookings (` + bookingColumns + `)
@@ -66,7 +66,7 @@ func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy
 		RETURNING ` + `id, ` + bookingColumns + ", total_amount, created_at, updated_at"
 
 	row := db.QueryRow(ctx, query, userId, createdBy, bookingReq.SiteId, bookingReq.SlotId, bookingReq.VehicleNumber, bookingReq.VehicleName,
-		bookingReq.BookingDate, "SCHEDULED", bookingReq.BookingType, bookingReq.BookingMode, bookingReq.PaymentMethod, paymentStatus,
+		bookingReq.BookingDate, bookingStatus, bookingReq.BookingType, bookingReq.BookingMode, bookingReq.PaymentMethod, "PENDING",
 		nil, nil, bookingReq.ValetAmount, bookingReq.InsuranceOpted, bookingReq.InsuranceAmount, bookingReq.TotalTax)
 
 	return scanBooking(row)
