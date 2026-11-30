@@ -108,10 +108,10 @@ const (
 
 // ---------------Payment-Methods
 const (
-	PAYMENT_METHOD_CASH       = "CASH"
-	PAYMENT_METHOD_UPI        = "UPI"
-	PAYMENT_METHOD_CARD       = "CARD"
-	PAYMENT_METHOD_NET_BANKIN = "NET_BANKING"
+	PAYMENT_METHOD_CASH        = "CASH"
+	PAYMENT_METHOD_UPI         = "UPI"
+	PAYMENT_METHOD_CARD        = "CARD"
+	PAYMENT_METHOD_NET_BANKING = "NET_BANKING"
 )
 
 // -----------------Payment-Status
@@ -125,6 +125,7 @@ const (
 
 // -------------------Booking-Status
 const (
+	BOOKING_STATUS_DRAFT     = "DRAFT"
 	BOOKING_STATUS_SCHEDULED = "SCHEDULED"
 	BOOKING_STATUS_ACTIVE    = "ACTIVE"
 	BOOKING_STATUS_COMPLETED = "COMPLETED"

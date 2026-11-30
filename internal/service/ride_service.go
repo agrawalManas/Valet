@@ -150,6 +150,10 @@ func resolveBooking(ctx context.Context, tx database.DBTX, bookingId, vrn string
 		return nil, CustomUtils.Invalid("This ride is already completed")
 	}
 
+	if booking.Status == constants.BOOKING_STATUS_DRAFT {
+		return nil, CustomUtils.Invalid("This is draft booking, please complete the payment to proceed!")
+	}
+
 	if booking.Status != constants.BOOKING_STATUS_SCHEDULED {
 		return nil, CustomUtils.Invalid("Cannot start a new ride, as the current booking is " + booking.Status)
 	}

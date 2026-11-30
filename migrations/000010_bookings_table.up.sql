@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT chk_bookings_vehicle      CHECK (vehicle_number ~ '^[A-Z0-9]{6,12}$'),
-    CONSTRAINT chk_bookings_status       CHECK (status IN ('SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'NO_SHOW')),
+    CONSTRAINT chk_bookings_status       CHECK (status IN ('DRAFT', 'SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'NO_SHOW')),
     CONSTRAINT chk_bookings_type         CHECK (booking_type IN ('PREPAID', 'GMC')),
     CONSTRAINT chk_bookings_mode         CHECK (booking_mode IN ('B2B', 'B2C')),
     CONSTRAINT chk_bookings_method       CHECK (payment_method IS NULL OR payment_method IN ('CASH', 'UPI', 'CARD', 'NET BANKING')),
@@ -40,8 +40,20 @@ CREATE TABLE IF NOT EXISTS bookings (
                                              OR (NOT insurance_opted AND insurance_amount = 0)),
     -- PREPAID needs a payment method and a real payment status.
     CONSTRAINT chk_bookings_payment      CHECK (
-        (booking_type = 'PREPAID' AND payment_method IS NOT NULL AND payment_status <> 'NOT_REQUIRED')
-     OR (booking_type = 'GMC'     AND payment_method IS NULL     AND payment_status IN ('PENDING', 'PAID', 'NOT_REQUIRED'))),
+        (booking_type = AND (
+            (
+                status = 'DRAFT'
+                AND payment_method IS NULL
+                AND payment_status IN ('PENDING', 'FAILED')
+            )
+            OR
+            (
+                status <> 'DRAFT'
+                AND payment_method IS NOT NULL
+                AND payment_status IN ('PAID', 'REFUNDED')
+            )
+        )
+     OR (booking_type = 'GMC' AND payment_method IS NULL AND payment_status IN ('PENDING', 'PAID', 'NOT_REQUIRED'))),
     CONSTRAINT chk_bookings_slot         CHECK (status <> 'SCHEDULED' OR slot_id IS NOT NULL),
     CONSTRAINT chk_bookings_cancelled    CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL))
 );
