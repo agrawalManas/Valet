@@ -41,9 +41,15 @@ func main() {
 		log.Fatalf("R2 connection failed: %v", err)
 	}
 
+	// ------------Razorpay-Setup
+	razorpayConfig, err := config.LoadRazorpayConfig()
+	if err != nil {
+		log.Fatalf("Razorpay Initialization Failed: %v", err)
+	}
+
 	//---------Router-Initialization
 	if cfg.PORT == "" {
-		log.Fatal("Not a valid port number " + cfg.PORT)
+		log.Fatalf("Not a valid port number " + cfg.PORT)
 	}
 
 	//---------Background-Jobs
@@ -51,5 +57,5 @@ func main() {
 	defer stopWorkers()
 	go service.StartRideAutoCompleter(workerCtx, pool, time.Minute, service.RideAutoCompleteAfter)
 
-	router.Initialize(cfg, pool, r2Client)
+	router.Initialize(cfg, pool, r2Client, razorpayConfig)
 }

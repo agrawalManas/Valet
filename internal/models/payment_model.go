@@ -12,6 +12,8 @@ type Payment struct {
 	Currency           string    `json:"currency"`
 	PaymentMethod      string    `json:"payment_method"`
 	PaymentStatus      string    `json:"payment_status"`
+	PaymentUrlId       string    `json:"payment_url_id"`
+	PaymentUrl         string    `json:"payment_url"`
 	AttemptNumber      int8      `json:"attempt_number"`
 	FailureCode        string    `json:"failure_code"`
 	FailureDescription string    `json:"failure_description"`

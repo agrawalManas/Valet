@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS payments (
     gateway VARCHAR(20) NOT NULL DEFAULT 'RAZORPAY',
     gateway_order_id VARCHAR(100) UNIQUE,
     gateway_payment_id VARCHAR(100) UNIQUE,
+    gateway_payment_link_id VARCHAR(100) UNIQUE,
+    gateway_payment_link_url VARCHAR(255),
 
     -- Amount in smallest currency unit (paise for INR)
     amount BIGINT NOT NULL CHECK (amount > 0),
@@ -17,6 +19,7 @@ CREATE TABLE IF NOT EXISTS payments (
         CHECK (status IN (
             'CREATED',
             'ORDER_CREATED',
+            'PAYMENT_LINK_CREATED',
             'AUTHORIZED',
             'CAPTURED',
             'FAILED',

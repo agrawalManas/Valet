@@ -1,6 +1,7 @@
 package CustomUtils
 
 import (
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -57,4 +58,18 @@ func PrefixColumns(alias, cols string) string {
 		parts[i] = alias + "." + strings.TrimSpace(p)
 	}
 	return strings.Join(parts, ", ")
+}
+
+func ConvertRupeesToPaise(amount float64) (int, error) {
+	if amount <= 0 {
+		return 0, Invalid("amount must be greater than zero")
+	}
+
+	paise := math.Round(amount * 100)
+
+	if paise > float64(math.MaxInt64) {
+		return 0, Invalid("amount exceeds maximum supported value")
+	}
+
+	return int(paise), nil
 }
