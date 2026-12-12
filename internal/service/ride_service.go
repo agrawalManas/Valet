@@ -63,7 +63,7 @@ func StartRideService(ctx context.Context, pool *pgxpool.Pool, bookingId, vrn st
 		}
 
 		// -----------Step 3
-		_, err = repository.UpdateBookingAndPaymentStatusInTxn(ctx, tx, bookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_ACTIVE), nil)
+		_, err = repository.UpdateBookingStatusInTxn(ctx, tx, bookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_ACTIVE))
 		if err != nil {
 			return err
 		}
@@ -142,12 +142,20 @@ func resolveBooking(ctx context.Context, tx database.DBTX, bookingId, vrn string
 		return nil, CustomUtils.Invalid("The booking date is not of today")
 	}
 
+	if booking.Status == constants.BOOKING_STATUS_DRAFT {
+		return nil, CustomUtils.Invalid("This is a draft booking, please proceed with payment to start the ride")
+	}
+
 	if booking.Status == constants.BOOKING_STATUS_ACTIVE {
 		return nil, CustomUtils.Invalid("This ride is already active, cannot start a new ride")
 	}
 
 	if booking.Status == constants.BOOKING_STATUS_COMPLETED {
 		return nil, CustomUtils.Invalid("This ride is already completed")
+	}
+
+	if booking.Status == constants.BOOKING_STATUS_DRAFT {
+		return nil, CustomUtils.Invalid("This is draft booking, please complete the payment to proceed!")
 	}
 
 	if booking.Status != constants.BOOKING_STATUS_SCHEDULED {
@@ -243,7 +251,7 @@ func UpdateRideService(ctx context.Context, pool *pgxpool.Pool, req dto.UpdateRi
 
 		// --------------Step 4
 		if updatedRide.RideStatus == constants.RIDE_STATUS_KEY_RETURNED {
-			_, err = repository.UpdateBookingAndPaymentStatusInTxn(ctx, tx, ride.BookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_COMPLETED), nil)
+			_, err = repository.UpdateBookingStatusInTxn(ctx, tx, ride.BookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_COMPLETED))
 			if err != nil {
 				return CustomUtils.Invalid("Failed to update booking status: " + err.Error())
 			}
@@ -313,7 +321,7 @@ func RequestGMCService(pool *pgxpool.Pool, req dto.UpdateRideRequest, currentUse
 		if booking.UserId != currentUser.ID {
 			return CustomUtils.Invalid("This booking is not applicable to this user")
 		}
-		paymentStatus := booking.PaymentStatus
+		paymentStatus := &booking.PaymentDetails.PaymentStatus
 
 		// --------------Step 3
 		if CustomUtils.Deref(paymentStatus) == constants.PAYMENT_STATUS_NOT_REQUIRED || CustomUtils.Deref(paymentStatus) == constants.PAYMENT_STATUS_PAID {
@@ -500,7 +508,7 @@ func autoCompleteRide(ctx context.Context, pool *pgxpool.Pool, rideId string, ma
 			return err
 		}
 
-		_, err = repository.UpdateBookingAndPaymentStatusInTxn(ctx, tx, ride.BookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_COMPLETED), nil)
+		_, err = repository.UpdateBookingStatusInTxn(ctx, tx, ride.BookingId, CustomUtils.GetPtr(constants.BOOKING_STATUS_COMPLETED))
 		if err != nil {
 			return err
 		}

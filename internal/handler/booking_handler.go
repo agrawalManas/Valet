@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"agrawalManas/Valet/internal/config"
 	"agrawalManas/Valet/internal/constants"
 	"agrawalManas/Valet/internal/dto"
 	"agrawalManas/Valet/internal/middleware"
@@ -12,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func CreateBookingHandler(pool *pgxpool.Pool) gin.HandlerFunc {
+func CreateBookingHandler(pool *pgxpool.Pool, config *config.RazorpayConfig) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var currentUser = middleware.MustCurrentUser(ctx)
 		var req dto.CreateBookingRequest
@@ -40,7 +41,7 @@ func CreateBookingHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 			return
 		}
 
-		booking, err := services.CreateBooking(ctx, pool, currentUser.ID, req)
+		booking, err := services.CreateBooking(ctx, pool, currentUser.ID, req, config)
 		if err != nil {
 			CustomUtils.RespondRepoError(ctx, err)
 			return

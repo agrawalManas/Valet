@@ -1,6 +1,7 @@
 package service
 
 import (
+	"agrawalManas/Valet/internal/config"
 	"agrawalManas/Valet/internal/constants"
 	"agrawalManas/Valet/internal/database"
 	"agrawalManas/Valet/internal/dto"
@@ -15,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// CreateBooking runs the whole flow in a single transaction:
+// CreateBooking runs the following transaction:
 //  1. get the site details using the site id and check if bookings are allowed
 //  2. check the total bookings for this site against the capacity of the site, also if there exist a current active/scheduled booking for the given vehicle number
 //  3. get the slot details using the given slot id and verify if this slot is associated with given site id and also compare the booking time
@@ -23,10 +24,12 @@ import (
 //  5. compute the taxes and total amount(valet + insurance + taxes)
 //  6. create a new entry in bookings table
 //
+// Start the payment if the booking type is prepaid, and update the booking entry upon payment
 // If any step fails, nothing is written: no orphan entry in the bookings table.
-func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, req dto.CreateBookingRequest) (*models.Booking, error) {
+func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, req dto.CreateBookingRequest, config *config.RazorpayConfig) (*models.Booking, error) {
 	var err error
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+
+	ctx, cancel := context.WithTimeout(ctx, 500*time.Second)
 	defer cancel()
 
 	var booking *models.Booking
@@ -102,18 +105,37 @@ func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, re
 
 		//------------------Step 6
 		bookingReq := buildBooking(createdBy, site.ValetFee, totalTaxes, insuranceAmount, req)
-		var paymentStatus string
+		var bookingStatus string
 
-		if req.PaymentStatus == nil {
-			paymentStatus = "PENDING"
+		if req.BookingType == constants.BOOKING_TYPE_PREPAID {
+			bookingStatus = constants.BOOKING_STATUS_DRAFT
 		} else {
-			paymentStatus = CustomUtils.Deref(req.PaymentStatus)
+			bookingStatus = constants.BOOKING_STATUS_SCHEDULED
 		}
-		booking, err = repository.CreateBookingInTxn(ctx, tx, user.Id, createdBy, paymentStatus, bookingReq)
-		return err
+
+		booking, err = repository.CreateBookingInTxn(ctx, tx, user.Id, createdBy, bookingStatus, bookingReq)
+		if err != nil {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	if booking.BookingType == constants.BOOKING_TYPE_PREPAID {
+		payment, err := InitiatePayment(config, pool, booking.Id, booking.TotalAmount)
+		if err != nil {
+			return nil, err
+		}
+
+		booking.PaymentDetails = &models.Payment{
+			Id:             payment.Id,
+			PaymentMethod:  payment.PaymentMethod,
+			PaymentStatus:  payment.PaymentStatus,
+			GatewayOrderId: payment.GatewayOrderId,
+			PaymentUrl:     payment.PaymentUrl,
+		}
 	}
 	return booking, nil
 }
@@ -130,8 +152,6 @@ func buildBooking(createdBy string, valetAmount, totalTax, insuranceAmount float
 		BookingDate:     req.BookingDate,
 		BookingType:     req.BookingType,
 		BookingMode:     req.BookingMode,
-		PaymentMethod:   req.PaymentMethod,
-		PaymentStatus:   req.PaymentStatus,
 		ValetAmount:     valetAmount,
 		TotalTax:        totalTax,
 		InsuranceOpted:  req.InsuranceOpted,

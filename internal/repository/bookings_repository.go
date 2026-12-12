@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -15,9 +16,11 @@ const bookingColumns = `user_id, created_by, site_id, slot_id, vehicle_number, v
 						payment_method, payment_status, cancelled_at, cancel_reason, valet_amount, insurance_opted, insurance_amount, taxes`
 
 func scanBooking(row pgx.Row) (*models.Booking, error) {
-	var booking models.Booking
+	var booking models.Booking = models.Booking{
+		PaymentDetails: &models.Payment{},
+	}
 	err := row.Scan(&booking.Id, &booking.UserId, &booking.CreatedBy, &booking.SiteId, &booking.SlotId, &booking.VehicleNumber, &booking.VehicleName,
-		&booking.BookingDate, &booking.Status, &booking.BookingType, &booking.BookingMode, &booking.PaymentMethod, &booking.PaymentStatus,
+		&booking.BookingDate, &booking.Status, &booking.BookingType, &booking.BookingMode, &booking.PaymentDetails.PaymentMethod, &booking.PaymentDetails.PaymentStatus,
 		&booking.CancelledAt, &booking.CancelReason, &booking.ValetAmount, &booking.InsuranceOpted, &booking.InsuranceAmount,
 		&booking.TotalTax, &booking.TotalAmount, &booking.CreatedAt, &booking.UpdatedAt)
 	if err != nil {
@@ -58,7 +61,7 @@ func GetActiveScheduledBookingsForVRN(ctx context.Context, db database.DBTX, sit
 	return &bookingCount, err
 }
 
-func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy, paymentStatus string, bookingReq *models.Booking) (*models.Booking, error) {
+func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy, bookingStatus string, bookingReq *models.Booking) (*models.Booking, error) {
 
 	query := `
 		INSERT INTO bookings (` + bookingColumns + `)
@@ -66,20 +69,34 @@ func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy
 		RETURNING ` + `id, ` + bookingColumns + ", total_amount, created_at, updated_at"
 
 	row := db.QueryRow(ctx, query, userId, createdBy, bookingReq.SiteId, bookingReq.SlotId, bookingReq.VehicleNumber, bookingReq.VehicleName,
-		bookingReq.BookingDate, "SCHEDULED", bookingReq.BookingType, bookingReq.BookingMode, bookingReq.PaymentMethod, paymentStatus,
-		nil, nil, bookingReq.ValetAmount, bookingReq.InsuranceOpted, bookingReq.InsuranceAmount, bookingReq.TotalTax)
+		bookingReq.BookingDate, bookingStatus, bookingReq.BookingType, bookingReq.BookingMode, nil, "PENDING", nil, nil,
+		bookingReq.ValetAmount, bookingReq.InsuranceOpted, bookingReq.InsuranceAmount, bookingReq.TotalTax)
 
 	return scanBooking(row)
 }
 
-func UpdateBookingAndPaymentStatusInTxn(ctx context.Context, db database.DBTX, bookingId string, bookingStatus, paymentStatus *string) (*models.Booking, error) {
+func UpdateBookingStatusInTxn(ctx context.Context, db database.DBTX, bookingId string, bookingStatus *string) (*models.Booking, error) {
 	query := `UPDATE bookings
-			  SET status = COALESCE($2, status), payment_status = COALESCE($3, payment_status), updated_at = CURRENT_TIMESTAMP
+			  SET status = COALESCE($2, status), updated_at = CURRENT_TIMESTAMP
 			  WHERE id = $1
 			  RETURNING ` + `id, ` + bookingColumns + ", total_amount, created_at, updated_at"
 
-	row := db.QueryRow(ctx, query, bookingId, bookingStatus, paymentStatus)
+	row := db.QueryRow(ctx, query, bookingId, bookingStatus)
 	return scanBooking(row)
+}
+
+func UpdateBookingRecordInTxn(ctx context.Context, db database.DBTX, bookingId string, bookingStatus, paymentStatus, paymentMethod string) (*pgconn.CommandTag, error) {
+	query := `UPDATE bookings
+			  SET status = $2, payment_status = $3, payment_method = $4, updated_at = CURRENT_TIMESTAMP
+			  WHERE id = $1
+			  RETURNING ` + `id, ` + bookingColumns + ", total_amount, created_at, updated_at"
+
+	rowsAffected, err := db.Exec(ctx, query, bookingId, bookingStatus, paymentStatus, paymentMethod)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rowsAffected, nil
 }
 
 func GetBookingByIdInTxn(ctx context.Context, db database.DBTX, bookingId string, lockMode database.LockMode) (*models.Booking, error) {

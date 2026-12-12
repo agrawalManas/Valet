@@ -23,8 +23,7 @@ type Booking struct {
 	TotalTax        float64 `json:"total_tax"`
 	TotalAmount     float64 `json:"total_amount"`
 
-	PaymentMethod *string `json:"payment_method"`
-	PaymentStatus *string `json:"payment_status"`
+	PaymentDetails *Payment `json:"payment_details"`
 
 	CancelledAt  *time.Time `json:"cancelled_at"`
 	CancelReason *string    `json:"cancel_reason"`

@@ -11,16 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func Initialize(cfg *config.Config, pool *pgxpool.Pool, r2Client *storage.R2Client) {
+func Initialize(cfg *config.Config, pool *pgxpool.Pool, r2Client *storage.R2Client, razorpayConfig *config.RazorpayConfig) {
 
 	router := gin.Default()
 	router.SetTrustedProxies(nil)
-	setupApiRoutes(router, pool, cfg, r2Client)
+	setupApiRoutes(router, pool, cfg, r2Client, razorpayConfig)
 
 	router.Run("localhost:" + cfg.PORT)
 }
 
-func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, r2Client *storage.R2Client) {
+func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, r2Client *storage.R2Client, razorpayConfig *config.RazorpayConfig) {
 	authApi := router.Group("/api/auth")
 	{
 		authApi.GET("/get-otp", handler.GenerateOTPHandler(pool))
@@ -73,7 +73,7 @@ func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, 
 	bookingApi := router.Group("api/bookings")
 	bookingApi.Use(middleware.AuthMiddleware(pool, cfg), middleware.RequireRoles(constants.ROLE_CUSTOMER, constants.ROLE_SUPERVISOR))
 	{
-		bookingApi.POST("/create-booking", handler.CreateBookingHandler(pool))
+		bookingApi.POST("/create-booking", handler.CreateBookingHandler(pool, razorpayConfig))
 	}
 
 	ridesApi := router.Group("/api/rides")
@@ -106,6 +106,16 @@ func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, 
 	rideOperationsCustomer.Use(middleware.RequireRoles(constants.ROLE_CUSTOMER))
 	{
 		rideOperationsCustomer.POST("/ride-feedback", handler.AddRideFeedbackHandler(pool))
+	}
+
+	paymentsApi := router.Group("/api/payments")
+	paymentsApi.Use(middleware.AuthMiddleware(pool, cfg), middleware.RequireRoles(constants.ROLE_CUSTOMER))
+	{
+		paymentsApi.POST("/verify-payment", handler.StartRideHandler(pool))
+	}
+	paymentsInternalApi := router.Group("/internal")
+	{
+		paymentsInternalApi.POST("/webhook/razorpay", handler.RazorpayWebhookHandler(pool, razorpayConfig))
 	}
 	// customerSupervisorCommonApi := router.Group("api/review")
 	// customerSupervisorCommonApi.Use(middleware.AuthMiddleware(pool, cfg), middleware.RequireRoles(constants.ROLE_SUPERVISOR, constants.ROLE_CUSTOMER))
