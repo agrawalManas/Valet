@@ -29,7 +29,7 @@ import (
 func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, req dto.CreateBookingRequest, config *config.RazorpayConfig) (*models.Booking, error) {
 	var err error
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 500*time.Second)
 	defer cancel()
 
 	var booking *models.Booking
@@ -114,13 +114,16 @@ func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, re
 		}
 
 		booking, err = repository.CreateBookingInTxn(ctx, tx, user.Id, createdBy, bookingStatus, bookingReq)
-		return err
+		if err != nil {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	if req.BookingType == constants.BOOKING_TYPE_PREPAID {
+	if booking.BookingType == constants.BOOKING_TYPE_PREPAID {
 		payment, err := InitiatePayment(config, pool, booking.Id, booking.TotalAmount)
 		if err != nil {
 			return nil, err
@@ -133,9 +136,7 @@ func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, re
 			GatewayOrderId: payment.GatewayOrderId,
 			PaymentUrl:     payment.PaymentUrl,
 		}
-
 	}
-
 	return booking, nil
 }
 

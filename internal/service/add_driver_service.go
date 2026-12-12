@@ -9,7 +9,6 @@ import (
 	CustomUtils "agrawalManas/Valet/pkg/utils"
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -167,7 +166,7 @@ func ChangeSupervisorForDriver(ctx context.Context, pool *pgxpool.Pool, driverId
 		if err != nil {
 			return err
 		}
-		fmt.Printf("d role with type: %T", CustomUtils.Deref(d.Role))
+
 		err = validateUser(constants.ROLE_DRIVER, nil, d)
 		if err != nil {
 			return err

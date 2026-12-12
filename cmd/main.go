@@ -49,7 +49,7 @@ func main() {
 
 	//---------Router-Initialization
 	if cfg.PORT == "" {
-		log.Fatalf("Not a valid port number " + cfg.PORT)
+		log.Fatalf("Not a valid port number")
 	}
 
 	//---------Background-Jobs

@@ -111,7 +111,7 @@ const (
 	PAYMENT_METHOD_CASH        = "CASH"
 	PAYMENT_METHOD_UPI         = "UPI"
 	PAYMENT_METHOD_CARD        = "CARD"
-	PAYMENT_METHOD_NET_BANKING = "NET_BANKING"
+	PAYMENT_METHOD_NET_BANKING = "NET BANKING"
 )
 
 // -----------------Payment-Status
@@ -157,4 +157,9 @@ const (
 const (
 	PAYMENT_FLOW_CHECKOUT     = "CUSTOMER_CHECKOUT"
 	PAYMENT_FLOW_PAYMENT_LINK = "PAYMENT_LINK"
+)
+
+// --------------Payment-Gateway
+const (
+	PAYMENT_GATEWAY_RAZORPAY = "RAZORPAY"
 )

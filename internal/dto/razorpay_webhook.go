@@ -46,6 +46,7 @@ type RazorpayPaymentEntity struct {
 	Method         string `json:"method"`
 	Captured       bool   `json:"captured"`
 	CreatedAt      int64  `json:"created_at"`
+	ReferenceId    string `json:"reference_id"`
 }
 
 type RazorpayOrderEntity struct {

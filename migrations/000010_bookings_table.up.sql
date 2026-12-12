@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS bookings (
      OR (booking_type = 'GMC' AND payment_method IS NULL AND payment_status IN ('PENDING', 'PAID', 'NOT_REQUIRED'))),
     CONSTRAINT chk_bookings_slot         CHECK (status <> 'SCHEDULED' OR slot_id IS NOT NULL),
     CONSTRAINT chk_bookings_cancelled    CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL))
-);
+));
 
 CREATE INDEX IF NOT EXISTS idx_bookings_user         ON bookings (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_bookings_site_day     ON bookings (site_id, for_date, status);

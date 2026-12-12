@@ -83,7 +83,7 @@ func UpdatePaymentStatusService(ctx context.Context, pool *pgxpool.Pool, rideId 
 func RegisterRazorpayWebhook(pool *pgxpool.Pool, eventId string, body []byte, req dto.RazorpayWebhookRequest) error {
 	var err error
 
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 1000*time.Second)
 	defer cancel()
 
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
@@ -96,7 +96,7 @@ func RegisterRazorpayWebhook(pool *pgxpool.Pool, eventId string, body []byte, re
 
 		// ----------Step 2
 		payload := json.RawMessage(body)
-		inserted, err := repository.AddWebhookEntry(ctx, tx, eventId, req.Event, payment.Id, payload)
+		inserted, err := repository.AddWebhookEntry(ctx, tx, constants.PAYMENT_GATEWAY_RAZORPAY, eventId, req.Event, payment.Id, payload)
 		if err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ func handlePaymentLinkPaid(ctx context.Context, tx pgx.Tx, payment *models.Payme
 	}
 
 	// Step 3: Verify Payment Link ID.
-	if currentPayment.PaymentUrlId == "" || currentPayment.PaymentUrlId != link.ID {
+	if CustomUtils.Deref(currentPayment.PaymentUrlId) != link.ID {
 		return errors.New("razorpay payment link ID mismatch")
 	}
 
@@ -208,9 +208,9 @@ func handlePaymentLinkPaid(ctx context.Context, tx pgx.Tx, payment *models.Payme
 	// Step 8: Update internal payment record.
 	paymentReq := &models.Payment{
 		Id:               currentPayment.Id,
-		GatewayPaymentId: razorpayPayment.ID,
+		GatewayPaymentId: CustomUtils.GetPtr(razorpayPayment.ID),
 		PaymentStatus:    constants.PAYMENT_STATUS_CAPTURED,
-		PaymentMethod:    method,
+		PaymentMethod:    CustomUtils.GetPtr(method),
 	}
 	err = repository.UpdatePaymentRecordInTxn(ctx, tx, paymentReq)
 	if err != nil {
@@ -220,7 +220,7 @@ func handlePaymentLinkPaid(ctx context.Context, tx pgx.Tx, payment *models.Payme
 	// Step 9: Update associated booking.
 	booking, err := repository.UpdateBookingRecordInTxn(ctx, tx, payment.BookingId, constants.BOOKING_STATUS_SCHEDULED, constants.PAYMENT_STATUS_PAID, method)
 	if err != nil {
-		return CustomUtils.Invalid("failed to update booking record: " + err.Error())
+		return CustomUtils.Invalid("failed to update booking: " + err.Error())
 	}
 
 	if booking.RowsAffected() != 1 {
@@ -258,7 +258,7 @@ func handlePaymentLinkExpired(ctx context.Context, tx pgx.Tx, payment *models.Pa
 		return nil
 	}
 
-	if currentPayment.PaymentUrlId != link.ID {
+	if CustomUtils.Deref(currentPayment.PaymentUrlId) != link.ID {
 		return CustomUtils.Invalid("razorpay payment link ID mismatch")
 	}
 
@@ -266,7 +266,7 @@ func handlePaymentLinkExpired(ctx context.Context, tx pgx.Tx, payment *models.Pa
 	paymentReq := &models.Payment{
 		Id:                 currentPayment.Id,
 		PaymentStatus:      constants.PAYMENT_STATUS_FAILED,
-		FailureDescription: "Link Expired",
+		FailureDescription: CustomUtils.GetPtr("Link Expired"),
 	}
 
 	err = repository.UpdatePaymentRecordInTxn(ctx, tx, paymentReq)
@@ -304,14 +304,14 @@ func handlePaymentLinkCancelled(ctx context.Context, tx pgx.Tx, payment *models.
 		return nil
 	}
 
-	if currentPayment.PaymentUrlId != link.ID {
+	if CustomUtils.Deref(currentPayment.PaymentUrlId) != link.ID {
 		return CustomUtils.Invalid("razorpay payment link ID mismatch")
 	}
 
 	paymentReq := &models.Payment{
 		Id:                 currentPayment.Id,
 		PaymentStatus:      constants.PAYMENT_STATUS_FAILED,
-		FailureDescription: "Link Expired",
+		FailureDescription: CustomUtils.GetPtr("Link Expired"),
 	}
 	err = repository.UpdatePaymentRecordInTxn(ctx, tx, paymentReq)
 	if err != nil {
@@ -343,9 +343,7 @@ func resolveWebhookPaymentID(ctx context.Context, db pgx.Tx, webhook dto.Razorpa
 		return nil, CustomUtils.Invalid("payment link entity missing")
 	}
 
-	referenceID := strings.TrimSpace(
-		webhook.Payload.PaymentLink.Entity.ReferenceID,
-	)
+	referenceID := strings.TrimSpace(webhook.Payload.PaymentLink.Entity.ReferenceID)
 
 	if referenceID == "" {
 		return nil, CustomUtils.Invalid("payment link reference ID missing")

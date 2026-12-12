@@ -133,9 +133,7 @@ func InitiatePayment(razorpayConfig *config.RazorpayConfig, pool *pgxpool.Pool, 
 		}
 
 		updatedPayment, err = repository.UpdatePayment(pool, payment.Id, &orderID, nil, nil, nil)
-		if err != nil {
-			return nil, err
-		}
+
 	default:
 		return nil, CustomUtils.Invalid("unsupported payment flow")
 	}

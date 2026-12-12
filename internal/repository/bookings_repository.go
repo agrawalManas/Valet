@@ -16,7 +16,9 @@ const bookingColumns = `user_id, created_by, site_id, slot_id, vehicle_number, v
 						payment_method, payment_status, cancelled_at, cancel_reason, valet_amount, insurance_opted, insurance_amount, taxes`
 
 func scanBooking(row pgx.Row) (*models.Booking, error) {
-	var booking models.Booking
+	var booking models.Booking = models.Booking{
+		PaymentDetails: &models.Payment{},
+	}
 	err := row.Scan(&booking.Id, &booking.UserId, &booking.CreatedBy, &booking.SiteId, &booking.SlotId, &booking.VehicleNumber, &booking.VehicleName,
 		&booking.BookingDate, &booking.Status, &booking.BookingType, &booking.BookingMode, &booking.PaymentDetails.PaymentMethod, &booking.PaymentDetails.PaymentStatus,
 		&booking.CancelledAt, &booking.CancelReason, &booking.ValetAmount, &booking.InsuranceOpted, &booking.InsuranceAmount,
@@ -67,8 +69,8 @@ func CreateBookingInTxn(ctx context.Context, db database.DBTX, userId, createdBy
 		RETURNING ` + `id, ` + bookingColumns + ", total_amount, created_at, updated_at"
 
 	row := db.QueryRow(ctx, query, userId, createdBy, bookingReq.SiteId, bookingReq.SlotId, bookingReq.VehicleNumber, bookingReq.VehicleName,
-		bookingReq.BookingDate, bookingStatus, bookingReq.BookingType, bookingReq.BookingMode, bookingReq.PaymentDetails.PaymentMethod, "PENDING",
-		nil, nil, bookingReq.ValetAmount, bookingReq.InsuranceOpted, bookingReq.InsuranceAmount, bookingReq.TotalTax)
+		bookingReq.BookingDate, bookingStatus, bookingReq.BookingType, bookingReq.BookingMode, nil, "PENDING", nil, nil,
+		bookingReq.ValetAmount, bookingReq.InsuranceOpted, bookingReq.InsuranceAmount, bookingReq.TotalTax)
 
 	return scanBooking(row)
 }

@@ -142,6 +142,10 @@ func resolveBooking(ctx context.Context, tx database.DBTX, bookingId, vrn string
 		return nil, CustomUtils.Invalid("The booking date is not of today")
 	}
 
+	if booking.Status == constants.BOOKING_STATUS_DRAFT {
+		return nil, CustomUtils.Invalid("This is a draft booking, please proceed with payment to start the ride")
+	}
+
 	if booking.Status == constants.BOOKING_STATUS_ACTIVE {
 		return nil, CustomUtils.Invalid("This ride is already active, cannot start a new ride")
 	}

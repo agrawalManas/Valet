@@ -73,9 +73,10 @@ func UpdatePayment(pool *pgxpool.Pool, paymentId string, gatewayOrderId, gateway
         gateway_payment_link_id = COALESCE($4, gateway_payment_link_id),
         gateway_payment_link_url = COALESCE($5, gateway_payment_link_url),
         updated_at = CURRENT_TIMESTAMP
+		WHERE id = $1
         RETURNING ` + paymentColumns
 
-	row := pool.QueryRow(ctx, query, gatewayOrderId, gatewayPaymentId, gatewayPaymentLinkId, gatewayPaymentLink)
+	row := pool.QueryRow(ctx, query, paymentId, gatewayOrderId, gatewayPaymentId, gatewayPaymentLinkId, gatewayPaymentLink)
 	return scanPayment(row)
 }
 
@@ -108,11 +109,11 @@ func GetPaymentByIdInTxn(ctx context.Context, db database.DBTX, paymentId string
 	var query string
 
 	if lockMode != nil {
-		query = `SELECT id
+		query = `SELECT ` + paymentColumns + `
         FROM payments
         WHERE id = $1 ` + lockMode.Clause()
 	} else {
-		query = `SELECT id
+		query = `SELECT ` + paymentColumns + `
         FROM payments
         WHERE id = $1`
 	}
@@ -121,13 +122,13 @@ func GetPaymentByIdInTxn(ctx context.Context, db database.DBTX, paymentId string
 	return scanPayment(row)
 }
 
-func AddWebhookEntry(ctx context.Context, db database.DBTX, eventID, event, paymentID string, payload json.RawMessage) (bool, error) {
+func AddWebhookEntry(ctx context.Context, db database.DBTX, gateway, eventID, event, paymentID string, payload json.RawMessage) (bool, error) {
 
-	query := ` INSERT INTO webhook_events (gateway_event_id, event_type, payment_id, payload, status)
+	query := ` INSERT INTO webhook_events (gateway, gateway_event_id, event_type, payment_id, payload, status)
         VALUES ($1, $2, $3, $4, $5, 'RECEIVED')
         ON CONFLICT (gateway, gateway_event_id) DO NOTHING`
 
-	tag, err := db.Exec(ctx, query, eventID, event, paymentID, payload)
+	tag, err := db.Exec(ctx, query, gateway, eventID, event, paymentID, payload)
 	if err != nil {
 		return false, err
 	}
