@@ -87,7 +87,12 @@ func UpdateBookingStatusInTxn(ctx context.Context, db database.DBTX, bookingId s
 
 func UpdateBookingRecordInTxn(ctx context.Context, db database.DBTX, bookingId string, bookingStatus, paymentStatus, paymentMethod string) (*pgconn.CommandTag, error) {
 	query := `UPDATE bookings
-			  SET status = $2, payment_status = $3, payment_method = $4, updated_at = CURRENT_TIMESTAMP
+			  SET
+			  status = CASE
+                WHEN status = 'DRAFT' THEN 'SCHEDULED'
+                WHEN status = 'ACTIVE' THEN status
+				ELSE $2
+			  payment_status = $3, payment_method = $4, updated_at = CURRENT_TIMESTAMP
 			  WHERE id = $1
 			  RETURNING ` + `id, ` + bookingColumns + ", total_amount, created_at, updated_at"
 
