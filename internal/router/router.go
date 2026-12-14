@@ -74,6 +74,7 @@ func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, 
 	bookingApi.Use(middleware.AuthMiddleware(pool, cfg), middleware.RequireRoles(constants.ROLE_CUSTOMER, constants.ROLE_SUPERVISOR))
 	{
 		bookingApi.POST("/create-booking", handler.CreateBookingHandler(pool, razorpayConfig))
+		bookingApi.POST("/gmc-payment/", handler.CreateGMCPaymentHandler(pool, razorpayConfig))
 	}
 
 	ridesApi := router.Group("/api/rides")
@@ -99,7 +100,6 @@ func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, 
 	{
 		rideManagement.GET("/get-ride-timeline/:id", handler.RideTimelineHandler(pool))
 		rideManagement.POST("/request-gmc", handler.RequestGMCHandler(pool))
-		rideManagement.PATCH("/update-payment-status/:id", handler.UpdatePaymentStatusHandler(pool))
 	}
 
 	rideOperationsCustomer := ridesApi.Group("")

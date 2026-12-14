@@ -124,20 +124,83 @@ func CreateBooking(ctx context.Context, pool *pgxpool.Pool, createdBy string, re
 	}
 
 	if booking.BookingType == constants.BOOKING_TYPE_PREPAID {
-		payment, err := InitiatePayment(config, pool, booking.Id, booking.TotalAmount)
+		err = handleNewBookingPayment(config, pool, booking)
 		if err != nil {
 			return nil, err
 		}
-
-		booking.PaymentDetails = &models.Payment{
-			Id:             payment.Id,
-			PaymentMethod:  payment.PaymentMethod,
-			PaymentStatus:  payment.PaymentStatus,
-			GatewayOrderId: payment.GatewayOrderId,
-			PaymentUrl:     payment.PaymentUrl,
-		}
 	}
 	return booking, nil
+}
+
+func handleNewBookingPayment(razorpayConfig *config.RazorpayConfig, pool *pgxpool.Pool, booking *models.Booking) error {
+	payment, err := InitiatePayment(razorpayConfig, pool, booking.Id, booking.TotalAmount)
+	if err != nil {
+		return err
+	}
+
+	booking.PaymentDetails = &models.Payment{
+		Id:             payment.Id,
+		PaymentMethod:  payment.PaymentMethod,
+		PaymentStatus:  payment.PaymentStatus,
+		GatewayOrderId: payment.GatewayOrderId,
+		PaymentUrl:     payment.PaymentUrl,
+	}
+	return nil
+}
+
+// CreatePaymentForBooking runs the following transaction:
+// 1. get the booking details using the bookingId
+// 2. check if there exist a current active/scheduled booking for the given booking status and relevant payment status(Pending/Failed)
+// 3. create a new razorpay payment link using the given info
+func CreatePaymentForBooking(ctx context.Context, pool *pgxpool.Pool, bookingId string, config *config.RazorpayConfig) (*models.Booking, error) {
+	var err error
+	var booking *models.Booking
+
+	ctx, cancel := context.WithTimeout(ctx, 500*time.Second)
+	defer cancel()
+
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		// ----------Step 1
+		booking, err = repository.GetBookingByIdInTxn(ctx, tx, bookingId, database.ForShare)
+		if err != nil {
+			return err
+		}
+
+		if booking.BookingType == constants.BOOKING_TYPE_PREPAID {
+			return CustomUtils.Invalid("This is a prepaid booking, please proceed with GMC")
+		}
+
+		if booking.Status != constants.BOOKING_STATUS_ACTIVE {
+			return CustomUtils.Invalid("Cannot initiate a GMC payment for a non active booking")
+		}
+
+		// -----------Step 2
+		paymentStatus := booking.PaymentDetails.PaymentStatus
+		paymentRequired, err := resolvePaymentStatusForGMCBooking(paymentStatus)
+		if err != nil {
+			return err
+		}
+
+		// ------------Step 3
+		if paymentRequired {
+			err = handleNewBookingPayment(config, pool, booking)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return booking, nil
+}
+
+func resolvePaymentStatusForGMCBooking(paymentStatus string) (bool, error) {
+	switch paymentStatus {
+	case constants.PAYMENT_STATUS_NOT_REQUIRED, constants.PAYMENT_STATUS_PAID:
+		return false, CustomUtils.Invalid("The payment for this booking has already been made")
+	case constants.PAYMENT_STATUS_PENDING, constants.PAYMENT_STATUS_FAILED:
+		return true, nil
+	}
+	return false, CustomUtils.Invalid("Cannot make a new payment request for the payment status- " + paymentStatus)
 }
 
 func buildBooking(createdBy string, valetAmount, totalTax, insuranceAmount float64, req dto.CreateBookingRequest) *models.Booking {
