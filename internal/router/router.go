@@ -15,6 +15,7 @@ func Initialize(cfg *config.Config, pool *pgxpool.Pool, r2Client *storage.R2Clie
 
 	router := gin.Default()
 	router.SetTrustedProxies(nil)
+	router.Use(middleware.CORSMiddleware())
 	setupApiRoutes(router, pool, cfg, r2Client, razorpayConfig)
 
 	router.Run("localhost:" + cfg.PORT)
