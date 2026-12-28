@@ -48,8 +48,10 @@ func main() {
 	}
 
 	//---------Router-Initialization
+	port := cfg.PORT
 	if cfg.PORT == "" {
-		log.Fatalf("Not a valid port number")
+		// fallback for local running
+		port = "8080"
 	}
 
 	//---------Background-Jobs
@@ -57,5 +59,8 @@ func main() {
 	defer stopWorkers()
 	go service.StartRideAutoCompleter(workerCtx, pool, time.Minute, service.RideAutoCompleteAfter)
 
-	router.Initialize(cfg, pool, r2Client, razorpayConfig)
+	err = router.Initialize(cfg, pool, r2Client, razorpayConfig, port)
+	if err != nil {
+		log.Fatalf("Failed to initialize the router: %v", err)
+	}
 }

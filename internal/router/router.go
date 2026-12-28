@@ -11,13 +11,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func Initialize(cfg *config.Config, pool *pgxpool.Pool, r2Client *storage.R2Client, razorpayConfig *config.RazorpayConfig) {
+func Initialize(cfg *config.Config, pool *pgxpool.Pool, r2Client *storage.R2Client, razorpayConfig *config.RazorpayConfig, port string) error {
 
 	router := gin.Default()
 	router.SetTrustedProxies(nil)
+	router.Use(middleware.CORSMiddleware())
 	setupApiRoutes(router, pool, cfg, r2Client, razorpayConfig)
 
-	router.Run("localhost:" + cfg.PORT)
+	return router.Run("0.0.0.0:" + port)
 }
 
 func setupApiRoutes(router *gin.Engine, pool *pgxpool.Pool, cfg *config.Config, r2Client *storage.R2Client, razorpayConfig *config.RazorpayConfig) {
