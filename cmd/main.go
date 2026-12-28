@@ -59,5 +59,8 @@ func main() {
 	defer stopWorkers()
 	go service.StartRideAutoCompleter(workerCtx, pool, time.Minute, service.RideAutoCompleteAfter)
 
-	router.Initialize(cfg, pool, r2Client, razorpayConfig, port)
+	err = router.Initialize(cfg, pool, r2Client, razorpayConfig, port)
+	if err != nil {
+		log.Fatalf("Failed to initialize the router: %v", err)
+	}
 }

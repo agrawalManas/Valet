@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 
 	"github.com/joho/godotenv"
@@ -14,7 +15,7 @@ type Config struct {
 
 func LoadConfig() (*Config, error) {
 	err := godotenv.Load("/Users/manasagarwal/Documents/go/valet_clone/.env")
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 
