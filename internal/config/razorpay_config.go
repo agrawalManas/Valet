@@ -16,8 +16,10 @@ type RazorpayConfig struct {
 }
 
 func LoadRazorpayConfig() (*RazorpayConfig, error) {
-	keyId := os.Getenv("RAZORPAY_KEY_ID")
-	keySecret := os.Getenv("RAZORPAY_KEY_SECRET")
+	keyId := "rzp_test_U6LKubm7pdD1Hg"
+	keySecret := "cYhlZ4pmkekwmhPud1iGw145"
+	// keyId := os.Getenv("RAZORPAY_KEY_ID")
+	// keySecret := os.Getenv("RAZORPAY_KEY_SECRET")
 
 	if keyId == "" {
 		return nil, errors.New("Razorpay Key Id is missing from configuration")
@@ -31,9 +33,10 @@ func LoadRazorpayConfig() (*RazorpayConfig, error) {
 	config := RazorpayConfig{
 		KeyID:         keyId,
 		KeySecret:     keySecret,
-		WebhookSecret: os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
-		PaymentFlow:   os.Getenv("PAYMENT_FLOW"),
-		Client:        client,
+		WebhookSecret: "yjN2xHH3Wwr677",
+		// WebhookSecret: os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+		PaymentFlow: os.Getenv("PAYMENT_FLOW"),
+		Client:      client,
 	}
 
 	return &config, nil
