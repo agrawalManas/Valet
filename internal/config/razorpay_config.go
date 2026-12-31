@@ -33,10 +33,8 @@ func LoadRazorpayConfig() (*RazorpayConfig, error) {
 	config := RazorpayConfig{
 		KeyID:         keyId,
 		KeySecret:     keySecret,
-		WebhookSecret: "yjN2xHH3Wwr677",
-		// WebhookSecret: os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
-		PaymentFlow: os.Getenv("PAYMENT_FLOW"),
-		Client:      client,
+		WebhookSecret: os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+		Client:        client,
 	}
 
 	return &config, nil
