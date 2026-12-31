@@ -2,3 +2,4 @@
 .air.toml
 tmp/
 .vscode/
+valet_backup.sql
