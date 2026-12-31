@@ -20,9 +20,12 @@ func LoadConfig() (*Config, error) {
 	}
 
 	var config *Config = &Config{
-		DatabaseURL: os.Getenv("DATABASE_URL"),
+		DatabaseURL: "postgresql://neondb_owner:npg_zFBU9ysm1Lai@ep-aged-frost-brv25zdb-pooler.c-6.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
 		PORT:        os.Getenv("PORT"),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
+		JWTSecret:   "",
+		// DatabaseURL: os.Getenv("DATABASE_URL"),
+		// PORT:        os.Getenv("PORT"),
+		// JWTSecret:   os.Getenv("JWT_SECRET"),
 	}
 
 	return config, nil

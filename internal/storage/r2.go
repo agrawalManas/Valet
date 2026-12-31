@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -21,12 +20,18 @@ type R2Client struct {
 }
 
 func NewR2Client(ctx context.Context) (*R2Client, error) {
-	accountID := os.Getenv("R2_ACCOUNT_ID")
-	bucket := os.Getenv("R2_BUCKET_NAME")
-	accessKey := os.Getenv("R2_ACCESS_KEY_ID")
-	secretKey := os.Getenv("R2_SECRET_ACCESS_KEY")
-	endpoint := os.Getenv("R2_ENDPOINT")
-	publicUrl := os.Getenv("PUBLIC_URL")
+	accountID := "f1a6dd9ab45afbdfb593787c4e513de3"
+	bucket := "valet-dev"
+	accessKey := "5f869da7c4ab83af4200a7d50fd9653e"
+	secretKey := "b8aa00f216a27ca459988199f30fbad58ba7523b5cd15cc758d8ba50701d985c"
+	endpoint := "https://f1a6dd9ab45afbdfb593787c4e513de3.r2.cloudflarestorage.com"
+	publicUrl := "https://pub-3a3fef7de98547d5a21532ee199ae69f.r2.dev"
+	// accountID := os.Getenv("R2_ACCOUNT_ID")
+	// bucket := os.Getenv("R2_BUCKET_NAME")
+	// accessKey := os.Getenv("R2_ACCESS_KEY_ID")
+	// secretKey := os.Getenv("R2_SECRET_ACCESS_KEY")
+	// endpoint := os.Getenv("R2_ENDPOINT")
+	// publicUrl := os.Getenv("PUBLIC_URL")
 
 	// Validate configuration
 	if accountID == "" ||
